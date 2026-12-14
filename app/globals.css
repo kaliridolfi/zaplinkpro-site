@@ -113,3 +113,7 @@ textarea { min-height: 90px; resize: vertical; }
 .legal-body h2 { font-size: 21px; margin: 30px 0 10px; }
 .legal-body p { line-height: 1.7; color: #334155; }
 @media (max-width: 900px) { .hero { grid-template-columns: 1fr; } .cards { grid-template-columns: 1fr; } }
+.pricing-cards { margin: 24px 0; }
+.pricing-cards article.featured { border-color: #16a34a; box-shadow: 0 12px 32px rgb(22 163 74 / 14%); }
+.price { font-size: 36px; font-weight: 800; color: #0f172a !important; margin: 10px 0; }
+.price small { font-size: 15px; color: #64748b; font-weight: 600; }

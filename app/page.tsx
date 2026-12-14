@@ -53,9 +53,26 @@ export default function Landing() {
       </section>
 
       <section id="precos" className="landing-section pricing">
-        <h2>Preço transparente</h2>
-        <p>Você paga a assinatura do ZapLink Pro pelo software. As mensagens do WhatsApp são cobradas <strong>diretamente pela Meta</strong>, no cartão que você cadastra com ela — sem margem escondida e sem surpresa na nossa fatura.</p>
-        <p className="pricing-note">Planos e valores de lançamento em breve. Mensagens recebidas dos seus clientes são gratuitas na Meta.</p>
+        <h2>Preço transparente, sem surpresa</h2>
+        <p>Você paga a assinatura do ZapLink Pro pelo software. As mensagens do WhatsApp são cobradas <strong>diretamente pela Meta</strong>, no cartão que você cadastra com ela — sem margem escondida e sem surpresa na nossa fatura. Mensagens recebidas dos seus clientes são gratuitas na Meta.</p>
+        <div className="cards pricing-cards">
+          <article>
+            <strong>Essencial</strong>
+            <p className="price">R$ 49<small>/mês</small></p>
+            <p>1 número de WhatsApp, até 2 usuários, conversas, funil, contatos e respostas rápidas.</p>
+          </article>
+          <article className="featured">
+            <strong>Profissional</strong>
+            <p className="price">R$ 89<small>/mês</small></p>
+            <p>1 número, até 5 usuários, templates aprovados, etiquetas e relatórios básicos.</p>
+          </article>
+          <article>
+            <strong>Equipe</strong>
+            <p className="price">R$ 149<small>/mês</small></p>
+            <p>Até 2 números, até 10 usuários e suporte prioritário.</p>
+          </article>
+        </div>
+        <p className="pricing-note">Preço de fundador para os primeiros 30 clientes, travado enquanto a assinatura estiver ativa. 14 dias grátis para testar, sem cartão. No plano anual, 2 meses grátis.</p>
       </section>
 
       <footer className="landing-footer">
