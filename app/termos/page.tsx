@@ -6,7 +6,7 @@ export default function Page() {
     <main className="legal">
       <header className="landing-nav">
         <a className="brand" href="/"><span className="logo">Z</span><div><strong>ZapLink Pro</strong><small>CRM com WhatsApp</small></div></a>
-        <nav><a href="/privacidade">Privacidade</a><a href="/termos">Termos</a><a className="nav-cta" href="https://app.zaplinkpro.com.br">Entrar</a></nav>
+        <nav><a href="/privacidade">Privacidade</a><a href="/termos">Termos</a><a className="nav-cta" href="/#lista-espera">Lista de espera</a></nav>
       </header>
       <article className="legal-body">
         <h1>Termos de Uso</h1>
