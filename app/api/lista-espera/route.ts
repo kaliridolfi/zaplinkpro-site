@@ -37,7 +37,7 @@ type Payload = {
   email?: unknown;
   tipoNegocio?: unknown;
   consentimento?: unknown;
-  empresaSite?: unknown;
+  campoExtra7?: unknown; // honeypot (nome neutro anti-autofill)
 };
 
 function badRequest(message: string) {
@@ -83,8 +83,12 @@ export async function POST(request: Request) {
     return badRequest('Envio inválido.');
   }
 
-  // Honeypot preenchido = robô de spam. Descarta sem gravar nada.
-  if (typeof body.empresaSite === 'string' && body.empresaSite.trim() !== '') {
+  // Honeypot preenchido = robô de spam. Descarta sem gravar nada, mas
+  // registra o descarte (sem dados pessoais) para nenhum lead sumir sem
+  // rastro. O campo antigo NÃO descarta mais: o autofill do navegador o
+  // preenchia e um cadastro real foi perdido em 2026-12-16.
+  if (typeof body.campoExtra7 === 'string' && body.campoExtra7.trim() !== '') {
+    console.warn('waitlist_honeypot_discarded');
     return NextResponse.json({ ok: true });
   }
 
