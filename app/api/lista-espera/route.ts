@@ -4,9 +4,17 @@ import { NextResponse } from 'next/server';
  * Lista de espera do ZapLink Pro (landing teaser).
  *
  * Destino dos cadastros: definido pela variável de ambiente
- * WAITLIST_WEBHOOK_URL (endpoint HTTPS que recebe um POST JSON por cadastro,
- * por exemplo um webhook do CRM/planilha/automação escolhido pela Ridolfi Web).
- * Opcionalmente, WAITLIST_WEBHOOK_TOKEN é enviado como "Authorization: Bearer".
+ * WAITLIST_WEBHOOK_URL (endpoint HTTPS que recebe um POST JSON por cadastro;
+ * destino escolhido: web app do Google Apps Script gravando em planilha).
+ * Opcionalmente, WAITLIST_WEBHOOK_TOKEN é enviado no campo "token" do corpo
+ * JSON (o Apps Script não lê o header Authorization) e também como
+ * "Authorization: Bearer", para compatibilidade com webhooks genéricos.
+ * Nunca exponha o token em resposta ou log.
+ *
+ * O Apps Script responde HTTP 200 mesmo recusando, com JSON { ok: false }.
+ * Por isso o corpo da resposta é conferido: se for JSON com campo "ok", só
+ * "ok": true conta como sucesso. Recusa, erro HTTP ou JSON inválido quando
+ * JSON era esperado viram erro para o visitante (falha fechada).
  *
  * Sem WAITLIST_WEBHOOK_URL configurada, a rota FALHA FECHADA com HTTP 503 e
  * nenhum cadastro é dado como recebido. Nunca simule sucesso aqui: se o lead
@@ -84,22 +92,51 @@ export async function POST(request: Request) {
     criadoEm: new Date().toISOString(),
   };
 
+  const destinationFailed = () =>
+    NextResponse.json({ ok: false, error: 'waitlist_destination_failed' }, { status: 502 });
+
   try {
     const headers: Record<string, string> = { 'Content-Type': 'application/json' };
-    if (process.env.WAITLIST_WEBHOOK_TOKEN) {
-      headers.Authorization = `Bearer ${process.env.WAITLIST_WEBHOOK_TOKEN}`;
+    const token = process.env.WAITLIST_WEBHOOK_TOKEN;
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
     }
     const response = await fetch(webhookUrl, {
       method: 'POST',
       headers,
-      body: JSON.stringify(lead),
+      // Token também no corpo: o Apps Script não lê o header Authorization.
+      body: JSON.stringify(token ? { ...lead, token } : lead),
       signal: AbortSignal.timeout(8000),
     });
     if (!response.ok) {
-      return NextResponse.json({ ok: false, error: 'waitlist_destination_failed' }, { status: 502 });
+      return destinationFailed();
+    }
+    // Apps Script responde HTTP 200 mesmo recusando ({ ok: false }).
+    // Só confirme o cadastro se o destino realmente aceitou.
+    const text = await response.text();
+    if (text.trim() !== '') {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(text);
+      } catch {
+        // JSON era esperado (content-type JSON) mas veio inválido: falha fechada.
+        // Corpo não-JSON de webhook genérico com HTTP ok segue aceito.
+        if ((response.headers.get('content-type') ?? '').includes('json')) {
+          return destinationFailed();
+        }
+        parsed = undefined;
+      }
+      if (
+        parsed !== null &&
+        typeof parsed === 'object' &&
+        'ok' in parsed &&
+        (parsed as { ok?: unknown }).ok !== true
+      ) {
+        return destinationFailed();
+      }
     }
   } catch {
-    return NextResponse.json({ ok: false, error: 'waitlist_destination_failed' }, { status: 502 });
+    return destinationFailed();
   }
 
   return NextResponse.json({ ok: true });

@@ -18,7 +18,13 @@ Enquanto o produto não é lançado, a página inicial é um teaser com lista de
 
 O formulário envia para `POST /api/lista-espera`, que repassa cada cadastro como
 JSON para o destino configurado na variável de ambiente **`WAITLIST_WEBHOOK_URL`**
-(opcionalmente com **`WAITLIST_WEBHOOK_TOKEN`**, enviado como `Authorization: Bearer`).
+(destino escolhido: web app do Google Apps Script gravando na planilha
+“ZapLink Pro — Lista de espera”). Opcionalmente, **`WAITLIST_WEBHOOK_TOKEN`** é
+enviado no campo `token` do corpo JSON — o Apps Script não lê o header
+`Authorization` — e também como `Authorization: Bearer`, para webhooks genéricos.
+Como o Apps Script responde HTTP 200 mesmo recusando (`{ "ok": false }`), a rota
+confere o corpo da resposta e só confirma o cadastro ao visitante se o destino
+responder `{ "ok": true }`.
 
 > ⚠️ Sem `WAITLIST_WEBHOOK_URL` configurada, a API responde 503 e **nenhum cadastro
 > é gravado** (falha fechada, sem simular sucesso). Configure e teste o destino
