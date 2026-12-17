@@ -44,6 +44,37 @@ function badRequest(message: string) {
   return NextResponse.json({ ok: false, error: message }, { status: 400 });
 }
 
+// Aquecimento do destino (Apps Script tem "partida a frio" de vários
+// segundos quando fica ocioso). O formulário chama GET ao primeiro foco,
+// enquanto a pessoa ainda preenche os campos, para o POST de envio já
+// encontrar o destino acordado. Sem dados e sem token: é só o doGet do
+// web app. Limitado a 1 chamada por minuto por instância para não virar
+// vetor de abuso contra a cota do Apps Script.
+let lastWarmAt = 0;
+
+export async function GET() {
+  const webhookUrl = process.env.WAITLIST_WEBHOOK_URL;
+  if (!webhookUrl) {
+    return NextResponse.json({ ok: false, error: 'waitlist_not_configured' }, { status: 503 });
+  }
+  const now = Date.now();
+  if (now - lastWarmAt < 60_000) {
+    return NextResponse.json({ ok: true, warmed: 'recent' });
+  }
+  lastWarmAt = now;
+  try {
+    await fetch(webhookUrl, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(4000),
+    });
+  } catch {
+    // Aquecimento é best-effort: falhar aqui não bloqueia o cadastro.
+    return NextResponse.json({ ok: false, error: 'warm_failed' }, { status: 502 });
+  }
+  return NextResponse.json({ ok: true, warmed: 'now' });
+}
+
 export async function POST(request: Request) {
   let body: Payload;
   try {
@@ -106,7 +137,9 @@ export async function POST(request: Request) {
       headers,
       // Token também no corpo: o Apps Script não lê o header Authorization.
       body: JSON.stringify(token ? { ...lead, token } : lead),
-      signal: AbortSignal.timeout(8000),
+      // 15s: destino aquecido responde em ~2-3s; a folga cobre uma
+      // partida a frio moderada sem deixar o visitante esperando demais.
+      signal: AbortSignal.timeout(15000),
     });
     if (!response.ok) {
       return destinationFailed();
@@ -135,7 +168,17 @@ export async function POST(request: Request) {
         return destinationFailed();
       }
     }
-  } catch {
+  } catch (err) {
+    // Timeout é ambíguo: o destino pode ter gravado e só a confirmação
+    // atrasou (aconteceu no teste em produção: linha gravada, resposta
+    // lenta). Não afirme que NÃO registrou; sinalize o desconhecido para
+    // o formulário pedir uma pausa antes de reenviar, evitando duplicar.
+    if (err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError')) {
+      return NextResponse.json(
+        { ok: false, error: 'waitlist_timeout_unknown' },
+        { status: 504 },
+      );
+    }
     return destinationFailed();
   }
 

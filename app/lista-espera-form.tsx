@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 type Fields = {
   nome: string;
@@ -52,6 +52,18 @@ export default function ListaEsperaForm() {
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
   const [statusMessage, setStatusMessage] = useState('');
+  const warmedRef = useRef(false);
+
+  // Acorda o destino da lista (Apps Script) já no primeiro foco, enquanto
+  // a pessoa preenche: o envio encontra o destino quente e confirma em
+  // poucos segundos, em vez de pagar a "partida a frio" no clique final.
+  function warmUp() {
+    if (warmedRef.current) return;
+    warmedRef.current = true;
+    fetch('/api/lista-espera', { method: 'GET', keepalive: true }).catch(() => {
+      // Best-effort: se falhar, o envio segue o caminho normal.
+    });
+  }
 
   function update<K extends keyof Fields>(key: K, value: Fields[K]) {
     setFields((prev) => ({ ...prev, [key]: value }));
@@ -71,13 +83,21 @@ export default function ListaEsperaForm() {
 
     setStatus('sending');
     setStatusMessage('Enviando seu cadastro…');
+    // Se passar de alguns segundos, tranquiliza em vez de parecer travado.
+    const slowTimer = setTimeout(() => {
+      setStatusMessage('Confirmando seu cadastro, só mais alguns segundos. Não feche a página…');
+    }, 4000);
     try {
       const response = await fetch('/api/lista-espera', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(fields),
       });
-      const data = (await response.json().catch(() => null)) as { ok?: boolean } | null;
+      const data = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+      clearTimeout(slowTimer);
       if (response.ok && data?.ok) {
         setStatus('success');
         setStatusMessage(
@@ -86,12 +106,23 @@ export default function ListaEsperaForm() {
         setFields({ nome: '', whatsapp: '', email: '', tipoNegocio: '', consentimento: false, empresaSite: '' });
         return;
       }
+      // Timeout é ambíguo: pode ter gravado e só a confirmação atrasou.
+      // Não afirmamos nem sucesso nem que não registrou; pedimos uma
+      // pausa antes de reenviar para não duplicar o cadastro.
+      if (data?.error === 'waitlist_timeout_unknown') {
+        setStatus('error');
+        setStatusMessage(
+          'A confirmação demorou mais que o normal e não conseguimos confirmar aqui. Seu cadastro pode já ter sido registrado, então aguarde um minuto antes de tentar de novo para não duplicar.',
+        );
+        return;
+      }
       // Falha fechada: nunca fingimos que o lead foi gravado.
       setStatus('error');
       setStatusMessage(
         'Ainda não conseguimos gravar seu cadastro, então ele NÃO foi registrado. Tente novamente em alguns instantes.',
       );
     } catch {
+      clearTimeout(slowTimer);
       setStatus('error');
       setStatusMessage(
         'Não foi possível enviar agora e seu cadastro NÃO foi registrado. Confira sua conexão e tente de novo.',
@@ -110,7 +141,7 @@ export default function ListaEsperaForm() {
   }
 
   return (
-    <form className="waitlist-form" onSubmit={onSubmit} noValidate>
+    <form className="waitlist-form" onSubmit={onSubmit} onFocus={warmUp} noValidate>
       <div className="waitlist-grid">
         <label>
           Seu nome
