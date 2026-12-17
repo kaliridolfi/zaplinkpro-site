@@ -8,7 +8,10 @@ type Fields = {
   email: string;
   tipoNegocio: string;
   consentimento: boolean;
-  empresaSite: string; // honeypot anti-spam: humanos não veem nem preenchem
+  // Honeypot anti-spam: humanos não veem nem preenchem. Nome neutro de
+  // propósito: o nome antigo era preenchido pelo autofill do navegador
+  // e descartou um cadastro real em 2026-12-16.
+  campoExtra7: string;
 };
 
 type Errors = Partial<Record<'nome' | 'whatsapp' | 'email' | 'tipoNegocio' | 'consentimento', string>>;
@@ -47,7 +50,7 @@ export default function ListaEsperaForm() {
     email: '',
     tipoNegocio: '',
     consentimento: false,
-    empresaSite: '',
+    campoExtra7: '',
   });
   const [errors, setErrors] = useState<Errors>({});
   const [status, setStatus] = useState<'idle' | 'sending' | 'success' | 'error'>('idle');
@@ -103,7 +106,7 @@ export default function ListaEsperaForm() {
         setStatusMessage(
           'Cadastro recebido! Você entrou na lista de espera do ZapLink Pro e será avisado da abertura do beta.',
         );
-        setFields({ nome: '', whatsapp: '', email: '', tipoNegocio: '', consentimento: false, empresaSite: '' });
+        setFields({ nome: '', whatsapp: '', email: '', tipoNegocio: '', consentimento: false, campoExtra7: '' });
         return;
       }
       // Timeout é ambíguo: pode ter gravado e só a confirmação atrasou.
@@ -224,16 +227,20 @@ export default function ListaEsperaForm() {
         </label>
       </div>
 
-      {/* Honeypot: invisível para pessoas, preenchido por robôs de spam. */}
+      {/* Honeypot: invisível para pessoas, preenchido por robôs de spam.
+          Nome neutro + ignore de gerenciadores para o autofill não
+          preencher por engano e descartar um cadastro real. */}
       <div className="honeypot" aria-hidden="true">
         <label>
-          Não preencha este campo
+          campoExtra7
           <input
-            name="empresaSite"
+            name="campoExtra7"
             tabIndex={-1}
             autoComplete="off"
-            value={fields.empresaSite}
-            onChange={(e) => update('empresaSite', e.target.value)}
+            data-lpignore="true"
+            data-1p-ignore="true"
+            value={fields.campoExtra7}
+            onChange={(e) => update('campoExtra7', e.target.value)}
           />
         </label>
       </div>
